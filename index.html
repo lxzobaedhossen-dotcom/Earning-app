@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>কাজ করো, আয় করো</title>
+<style>
+body{margin:0 auto;max-width:460px;padding:16px;background:#eef4f1;color:#12302a;font:16px/1.5 system-ui,sans-serif}
+header{background:linear-gradient(135deg,#0d6b55,#12906f);color:#fff;border-radius:20px;padding:20px}
+header b{display:block;font-size:2.4rem}
+button,input{font:inherit;box-sizing:border-box;border-radius:10px;border:1px solid #cfdfd9;padding:9px 12px;background:#fff;color:#12302a}
+input{width:100%;margin:4px 0}
+button.main,button.on{background:#0d6b55;color:#fff}
+nav{display:flex;gap:5px;margin:12px 0}nav button{flex:1;padding:8px 2px}
+.row{background:#fff;border-left:5px solid #f2b632;border-radius:14px;padding:12px;margin:8px 0;overflow-wrap:anywhere}
+#msg{font-weight:700}
+</style>
+</head>
+<body>
+<header>আপনার ব্যালেন্স<b id="bal">৳0</b><span id="who"></span></header>
+<nav id="nav"></nav><div id="msg"></div><main id="view">লোড হচ্ছে…</main>
+<script type="module">
+const V='https://www.gstatic.com/firebasejs/13.4.0/firebase-';
+const {initializeApp}=await import(V+'app.js');
+const A=await import(V+'auth.js'),F=await import(V+'firestore.js');
+const app=initializeApp({apiKey:"AIzaSyARrKpATKkkCZEimXthfF73PISJuitU_L0",authDomain:"earning-c23d6.firebaseapp.com",projectId:"earning-c23d6",storageBucket:"earning-c23d6.firebasestorage.app",messagingSenderId:"602539370084",appId:"1:602539370084:web:2aa214e30475beab89a171"});
+const auth=A.getAuth(app),db=F.getFirestore(app);
+const $=i=>document.getElementById(i),BONUS=5,MIN=100;
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const q=new URLSearchParams(location.search).get('ref');
+if(q)localStorage.setItem('ref',q);
+let me,user,admin=false,tab='কাজ',acts=[];
+const btn=(label,fn,off)=>`<button data-a="${acts.push(fn)-1}" ${off?'disabled':''}>${label}</button>`;
+const row=h=>`<div class="row">${h}</div>`;
+const list=async(c,mine)=>(await F.getDocs(mine?F.query(F.collection(db,c),F.where('uid','==',user.uid)):F.collection(db,c))).docs.map(d=>({id:d.id,...d.data()}));
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;b.disabled=true;$('msg').textContent='';
+try{await acts[b.dataset.a]()}catch(x){$('msg').textContent='হয়নি: '+x.message}b.disabled=false});
+const done=async m=>{await draw();$('msg').textContent=m};
+async function draw(){
+acts=[];
+if(!user){$('nav').innerHTML='';$('view').innerHTML=btn('Google দিয়ে লগইন',()=>A.signInWithPopup(auth,new A.GoogleAuthProvider()));return}
+me=(await F.getDoc(F.doc(db,'users',user.uid))).data();
+$('bal').textContent='৳'+me.bal;$('who').textContent=me.name;
+$('nav').innerHTML=['কাজ','রেফার','উত্তোলন',...(admin?['অ্যাডমিন']:[])].map(n=>btn(n,()=>{tab=n;return draw()})).join('');
+[...$('nav').children].forEach(b=>b.className=b.textContent==tab?'on':'');
+let h='';
+if(tab=='কাজ'){const ms=await list('missions'),ss=await list('subs',true);
+h=ms.map(m=>{const s=ss.find(x=>x.mid==m.id);return row(`<b>${esc(m.t)}</b> ৳${esc(m.r)}<p>${esc(m.d)}</p>${m.u?`<a href="${esc(m.u)}" target="_blank" rel="noopener">লিংক খুলুন</a> `:''}`+btn(s?(s.s=='ok'?'হয়ে গেছে':'যাচাই চলছে'):'জমা দিন',async()=>{await F.setDoc(F.doc(db,'subs',user.uid+'_'+m.id),{uid:user.uid,mid:m.id,name:me.name,s:'pending'});await done('জমা হয়েছে')},!!s))}).join('')||'এখনো কোনো মিশন নেই'}
+if(tab=='রেফার')h=`<p>আপনার লিংকে রেজিস্ট্রেশন যাচাই হলে ৳${BONUS} পাবেন।</p><input readonly value="${esc(location.origin+location.pathname+'?ref='+user.uid)}">`;
+if(tab=='উত্তোলন'){const ws=await list('withdraws',true);
+h=`<input id="num" inputmode="numeric" placeholder="বিকাশ নম্বর"><input id="amt" type="number" placeholder="টাকা (কমপক্ষে ${MIN})">`+btn('অনুরোধ পাঠান',async()=>{const num=$('num').value.trim(),a=Math.floor(+$('amt').value);if(!/^01[3-9]\d{8}$/.test(num)||a<MIN||a>me.bal)throw Error('নম্বর বা পরিমাণ ঠিক নেই');await F.addDoc(F.collection(db,'withdraws'),{uid:user.uid,num,a,s:'pending'});await done('অনুরোধ জমা হয়েছে')})+ws.map(w=>row(`৳${esc(w.a)} · ${w.s=='ok'?'অনুমোদিত':'অপেক্ষমাণ'}`)).join('')}
+if(tab=='অ্যাডমিন'&&admin)h=await adminView();
+$('view').innerHTML=h}
+// একটি অনুরোধ একবারই অনুমোদন হবে
+const approve=(c,id,change)=>F.runTransaction(db,async t=>{const r=F.doc(db,c,id),x=(await t.get(r)).data();if(!x||x.s!='pending')throw Error('আগেই করা হয়েছে');
+const ur=F.doc(db,'users',x.uid),u=(await t.get(ur)).data();const amt=await change(t,x);if(u.bal+amt<0)throw Error('ব্যালেন্স কম');t.update(ur,{bal:u.bal+amt});t.update(r,{s:'ok'})});
+async function adminView(){
+const ms=await list('missions'),ss=await list('subs'),ws=await list('withdraws'),us=await list('users');
+let h='<h3>নতুন মিশন</h3><input id="t" placeholder="নাম"><input id="d" placeholder="কী করতে হবে"><input id="u" placeholder="লিংক https://"><input id="r" type="number" placeholder="টাকা">'+btn('যোগ করুন',async()=>{const t=$('t').value.trim(),d=$('d').value.trim(),u=$('u').value.trim(),r=Math.floor(+$('r').value);if(!t||r<1||(u&&!u.startsWith('https://')))throw Error('তথ্য ঠিক নেই');await F.addDoc(F.collection(db,'missions'),{t,d,u,r});await done('যোগ হয়েছে')});
+h+=ms.map(m=>row(esc(m.t)+' ৳'+esc(m.r)+' '+btn('মুছুন',async()=>{await F.deleteDoc(F.doc(db,'missions',m.id));await done('মুছে গেছে')}))).join('');
+const no=(c,id)=>btn('বাতিল',async()=>{await F.deleteDoc(F.doc(db,c,id));await done('বাতিল হয়েছে')});
+h+='<h3>জমা দেওয়া কাজ</h3>'+ss.filter(s=>s.s=='pending').map(s=>row(esc(s.name)+' · '+esc(ms.find(m=>m.id==s.mid)?.t)+'<br>'+btn('অনুমোদন',async()=>{await approve('subs',s.id,async(t,x)=>(await t.get(F.doc(db,'missions',x.mid))).data().r);await done('টাকা যোগ হয়েছে')})+no('subs',s.id))).join('');
+h+='<h3>উত্তোলন (অনুমোদনের পর বিকাশে পাঠান)</h3>'+ws.filter(w=>w.s=='pending').map(w=>row(`${esc(w.num)} · ৳${esc(w.a)}<br>`+btn('অনুমোদন',async()=>{await approve('withdraws',w.id,async(t,x)=>-x.a);await done('ব্যালেন্স কাটা হয়েছে, এবার টাকা পাঠান: '+w.num)})+no('withdraws',w.id))).join('');
+h+='<h3>নতুন রেফার</h3>'+us.filter(n=>n.ref&&!n.refPaid).map(n=>row(esc(n.name)+' → '+esc(us.find(x=>x.id==n.ref)?.name)+' '+btn('৳'+BONUS+' দিন',async()=>{await F.runTransaction(db,async t=>{const nr=F.doc(db,'users',n.id),rr=F.doc(db,'users',n.ref);const a=(await t.get(nr)).data(),b=(await t.get(rr)).data();if(a.refPaid||!b)throw Error('দেওয়া যাবে না');t.update(rr,{bal:b.bal+BONUS});t.update(nr,{refPaid:true})});await done('বোনাস যোগ হয়েছে')}))).join('');
+return h}
+A.onAuthStateChanged(auth,async u=>{try{user=u;admin=false;
+if(u){const r=F.doc(db,'users',u.uid);
+if(!(await F.getDoc(r)).exists()){const ref=localStorage.getItem('ref')||'';await F.setDoc(r,{name:(u.displayName||'ব্যবহারকারী').slice(0,40),bal:0,ref:ref==u.uid?'':ref.slice(0,128),refPaid:false})}
+try{await F.getDoc(F.doc(db,'adminCheck','x'));admin=true}catch{}}
+await draw()}catch(x){$('view').textContent='সমস্যা: '+x.message}});
+</script>
+</body>
+</html>
