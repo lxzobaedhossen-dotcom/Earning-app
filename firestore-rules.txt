@@ -1,0 +1,68 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function admin() {
+      return signed() && request.auth.token.email_verified
+        && request.auth.token.email == 'lxzobaedhossen@gmail.com';
+    }
+    function mine() { return signed() && resource.data.uid == request.auth.uid; }
+
+    match /adminCheck/{x} { allow read: if admin(); }
+
+    match /users/{id} {
+      allow get: if admin() || (signed() && request.auth.uid == id);
+      allow list, update, delete: if admin();
+      allow create: if signed() && request.auth.uid == id
+        && request.resource.data.keys().hasOnly(['name','bal','ref','refPaid','phone'])
+        && request.resource.data.get('phone','').matches('(01[3-9][0-9]{8})?')
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.bal == 0
+        && request.resource.data.refPaid == false
+        && request.resource.data.ref is string
+        && request.resource.data.ref != id;
+    }
+
+    match /refs/{id} {
+      allow read: if admin() || (signed()
+        && (request.auth.uid == id || resource.data.ref == request.auth.uid));
+      allow create: if signed() && request.auth.uid == id
+        && request.resource.data.keys().hasOnly(['ref','name','paid'])
+        && request.resource.data.ref != ''
+        && request.resource.data.ref == get(/databases/$(database)/documents/users/$(id)).data.ref
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.paid == false;
+      allow update, delete: if admin();
+    }
+
+    match /missions/{m} {
+      allow read: if signed();
+      allow write: if admin();
+    }
+
+    match /subs/{id} {
+      allow read: if admin() || mine();
+      allow update, delete: if admin();
+      allow create: if signed()
+        && request.resource.data.keys().hasOnly(['uid','mid','name','s'])
+        && request.resource.data.uid == request.auth.uid
+        && id == request.auth.uid + '_' + request.resource.data.mid
+        && request.resource.data.s == 'pending'
+        && exists(/databases/$(database)/documents/missions/$(request.resource.data.mid));
+    }
+
+    match /withdraws/{id} {
+      allow read: if admin() || mine();
+      allow update, delete: if admin();
+      allow create: if signed()
+        && request.resource.data.keys().hasOnly(['uid','num','a','s'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.num.matches('01[3-9][0-9]{8}')
+        && request.resource.data.a is int
+        && request.resource.data.a >= 100
+        && request.resource.data.s == 'pending';
+    }
+  }
+}
