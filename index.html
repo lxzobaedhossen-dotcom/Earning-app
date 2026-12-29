@@ -44,6 +44,15 @@ a{color:#3ea6ff}
 .av{width:36px;height:36px;border-radius:50%;background:#c4161c;display:flex;align-items:center;justify-content:center;flex:none;font-weight:700}
 video{width:100%;aspect-ratio:16/9;background:#000;border-radius:12px}video.short{aspect-ratio:9/16}
 .chips{display:flex;gap:8px;overflow-x:auto;margin-bottom:10px}.chips button{white-space:nowrap}
+body{background:#0b0b12;padding-bottom:90px}.top{background:#0b0b12}
+#nav{background:#14141f;border:1px solid #2a2a3a;border-radius:22px;left:8px;right:8px;bottom:8px}
+#nav button.on{color:#ff2d6f}
+#nav button.plus i{width:54px;height:54px;line-height:54px;margin:-28px auto 0;border-radius:50%;background:linear-gradient(135deg,#ff2d6f,#b51cff);color:#fff;font-size:30px}
+.hs{display:flex;gap:10px;overflow-x:auto;margin-bottom:16px}
+.tile{flex:none;width:140px;cursor:pointer;font-size:13px}.tile img{width:100%;height:80px;object-fit:cover;border-radius:10px;background:#222}
+.tile.tall img{height:220px}
+.tv{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.tv .tile{width:auto;text-align:center}.tv img{height:auto;aspect-ratio:1}
+.menu button{display:block;width:100%;text-align:left;margin:4px 0}
 </style>
 </head>
 <body>
@@ -62,7 +71,8 @@ const $=i=>document.getElementById(i),BONUS=5,MIN=100;
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const q=new URLSearchParams(location.search).get('ref');
 if(q)localStorage.setItem('ref',q);
-let me,user,admin=false,tab='ভিডিও',vsub='ফিড',search=null,q2='',vid=null,chan=null,acts=[],reg=null,loginMode=false;
+let shared=new URLSearchParams(location.search).get('v');
+let me,user,admin=false,tab='ভিডিও',vsub='ফিড',search=null,q2='',menu=false,tv=null,vid=null,chan=null,acts=[],reg=null,loginMode=false;
 // Cloudinary থেকে পাওয়া দুটি মান এখানে বসবে
 const CLOUD='',PRESET='';
 const btn=(label,fn,off)=>`<button data-a="${acts.push(fn)-1}" ${off?'disabled':''}>${label}</button>`;
@@ -81,17 +91,23 @@ $('view').innerHTML=(loginMode?'':'<input id="name" placeholder="নাম" maxl
 +btn(loginMode?'নতুন অ্যাকাউন্ট খুলুন':'আগের অ্যাকাউন্টে লগইন',()=>{loginMode=!loginMode;return draw()})
 +'<p>'+btn('Google দিয়ে লগইন',()=>A.signInWithPopup(auth,new A.GoogleAuthProvider()))+'</p>';return}
 me=(await F.getDoc(F.doc(db,'users',user.uid))).data();
-const go=(t,sub)=>()=>{tab=t;vsub=sub||'ফিড';vid=chan=null;search=null;q2='';return draw()};
-$('tools').innerHTML=btn('🔍',()=>{tab='ভিডিও';vsub='ফিড';vid=chan=null;search=search===null?'':null;q2='';return draw()});
+const go=(t,sub)=>()=>{tab=t;vsub=sub||'ফিড';vid=chan=tv=null;menu=false;search=null;q2='';return draw()};
+$('tools').innerHTML=btn('☰',()=>{menu=!menu;return draw()})+btn('🔍',()=>{tab='ভিডিও';vsub='ফিড';vid=chan=null;search=search===null?'':null;q2='';return draw()});
 const item=(ic,label,fn,on)=>`<button class="${on?'on':''}" data-a="${acts.push(fn)-1}"><i>${ic}</i>${label}</button>`;
 const inV=tab=='ভিডিও';
-$('nav').innerHTML=item('🏠','হোম',go('ভিডিও'),inV&&vsub=='ফিড')+item('⚡','Shorts',go('ভিডিও','Shorts'),inV&&vsub=='Shorts')
-+item('➕','আপলোড',go('ভিডিও','আপলোড'),inV&&vsub=='আপলোড')+item('📺','সাবস্ক্রিপশন',go('ভিডিও','সাবস্ক্রিপশন'),inV&&vsub=='সাবস্ক্রিপশন')
-+item('👤','আপনি',go('আপনি'),!inV);
+$('nav').innerHTML=item('🏠','হোম',go('ভিডিও'),inV&&vsub=='ফিড')+item('📺','লাইভ টিভি',go('ভিডিও','লাইভ'),inV&&vsub=='লাইভ')
++item('+','আপলোড',go('ভিডিও','আপলোড'),inV&&vsub=='আপলোড')+item('⚡','Shorts',go('ভিডিও','Shorts'),inV&&vsub=='Shorts')
++item('👤','For You',go('আপনি'),!inV);
+$('nav').children[2].classList.add('plus');
+if(menu){$('view').innerHTML='<div class="menu">'+[['🏠 হোম','ভিডিও'],['📺 লাইভ টিভি','ভিডিও','লাইভ'],['⚡ Shorts','ভিডিও','Shorts'],['🔔 সাবস্ক্রিপশন','ভিডিও','সাবস্ক্রিপশন'],['👤 For You','আপনি'],['✅ কাজ','কাজ'],['🎁 রেফার','রেফার'],['💵 উত্তোলন','উত্তোলন'],...(admin?[['🛠 অ্যাডমিন','অ্যাডমিন']]:[])].map(([l,t,u])=>btn(l,go(t,u))).join('')+'</div>';return}
 let h='';
 if(tab=='ভিডিও')h=await videoView();
 else h=`<header>আপনার ব্যালেন্স<b>৳${esc(me.bal)}</b>${esc(me.name)}</header><div class="chips">`
 +['আপনি','কাজ','রেফার','উত্তোলন',...(admin?['অ্যাডমিন']:[])].map(n=>btn(n=='আপনি'?'প্রোফাইল':n,()=>{tab=n;return draw()})).join('')+'</div>';
+if(tab=='আপনি'){const all=await where('videos',['s','ok']),byId=ids=>ids.map(i=>all.find(v=>v.id==i)).filter(Boolean);
+const mine=await where('videos',['uid',user.uid]),fans=await count(F.query(F.collection(db,'follows'),F.where('ch','==',user.uid)));
+h+=`<div class="grid"><div class="stat"><b>${mine.length}</b>আমার ভিডিও</div><div class="stat"><b>${fans}</b>সাবস্ক্রাইবার</div></div>`
++'<h3>History</h3>'+hrow(byId(load('hist')))+'<h3>পরে দেখব</h3>'+hrow(byId(load('later')))}
 if(tab=='আপনি')h+=btn('আমার চ্যানেল',()=>{tab='ভিডিও';chan={uid:user.uid,name:me.name};return draw()})+' '+btn('লগআউট',()=>{tab='ভিডিও';vsub='ফিড';vid=chan=null;return A.signOut(auth)});
 if(tab=='কাজ'){const ms=await list('missions'),ss=await list('subs',true);
 h+=ms.map(m=>{const s=ss.find(x=>x.mid==m.id);return row(`<b>${esc(m.t)}</b> ৳${esc(m.r)}<p>${esc(m.d)}</p>${m.u?`<a href="${esc(m.u)}" target="_blank" rel="noopener">লিংক খুলুন</a> `:''}`+btn(s?(s.s=='ok'?'হয়ে গেছে':'যাচাই চলছে'):'জমা দিন',async()=>{await F.setDoc(F.doc(db,'subs',user.uid+'_'+m.id),{uid:user.uid,mid:m.id,name:me.name,s:'pending'});await done('জমা হয়েছে')},!!s))}).join('')||'<p>এখনো কোনো মিশন নেই</p>'}
@@ -123,6 +139,10 @@ const ytId=u=>(u.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([A-
 const count=async q=>(await F.getCountFromServer(q)).data().count;
 const src=v=>v.src||'';
 const thumb=v=>v.src?v.src.replace('/video/upload/','/video/upload/so_0/').replace(/\.\w+$/,'.jpg'):`https://i.ytimg.com/vi/${v.yt}/hqdefault.jpg`;
+const load=k=>{try{return JSON.parse(localStorage.getItem(k+user.uid))||[]}catch{return[]}};
+const save=(k,a)=>{try{localStorage.setItem(k+user.uid,JSON.stringify(a.slice(0,20)))}catch{}};
+const tile=(v,tall)=>`<div class="tile ${tall?'tall':''}" data-a="${acts.push(()=>{tab='ভিডিও';vid=v;return draw()})-1}"><img loading="lazy" alt="" src="${esc(thumb(v))}">${esc(v.title)}</div>`;
+const hrow=a=>a.length?`<div class="hs">${a.map(v=>tile(v)).join('')}</div>`:'<p>এখনো কিছু নেই</p>';
 const videoCard=v=>`<div class="v" data-a="${acts.push(()=>{vid=v;return draw()})-1}"><img class="thumb" loading="lazy" alt="" src="${esc(thumb(v))}"><div class="meta"><span class="av">${esc((v.name||'?')[0])}</span><span><b>${esc(v.title)}</b><small>${esc(v.name)}${v.s=='ok'?'':' · ⏳ অনুমোদনের অপেক্ষায়'}</small></span></div></div>`;
 const player=v=>v.src?`<video class="${v.short?'short':''}" src="${esc(src(v))}" controls playsinline preload="metadata"></video>`
 :`<iframe class="${v.short?'short':''}" src="https://www.youtube.com/embed/${esc(v.yt)}" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
@@ -134,7 +154,8 @@ $('msg').textContent='আপলোড হচ্ছে, অপেক্ষা ক
 const r=await fetch(`https://api.cloudinary.com/v1_1/${CLOUD}/video/upload`,{method:'POST',body:f}),j=await r.json();
 if(!r.ok)throw Error(j.error?.message||'আপলোড হয়নি');return j.secure_url}
 async function videoView(){
-if(vid){const v=vid,likeRef=F.doc(db,'videos',v.id,'likes',user.uid),fRef=F.doc(db,'follows',user.uid+'_'+v.uid);
+if(shared){try{const d=await F.getDoc(F.doc(db,'videos',shared));if(d.exists())vid={id:d.id,...d.data()}}catch{}shared=null}
+if(vid){save('hist',[vid.id,...load('hist').filter(i=>i!=vid.id)]);const v=vid,likeRef=F.doc(db,'videos',v.id,'likes',user.uid),fRef=F.doc(db,'follows',user.uid+'_'+v.uid);
 const liked=(await F.getDoc(likeRef)).exists(),following=(await F.getDoc(fRef)).exists();
 const likes=await count(F.collection(db,'videos',v.id,'likes'));
 const fans=await count(F.query(F.collection(db,'follows'),F.where('ch','==',v.uid)));
@@ -143,12 +164,19 @@ return btn('← ফিরে যান',()=>{vid=null;return draw()})+player(v)+
 +btn((liked?'❤️ ':'🤍 ')+likes,async()=>{liked?await F.deleteDoc(likeRef):await F.setDoc(likeRef,{});await draw()},v.s!='ok')+' '
 +btn('📺 '+esc(v.name),()=>{chan={uid:v.uid,name:v.name};vid=null;return draw()})+' '
 +(v.uid==user.uid?'':btn(following?'সাবস্ক্রাইব করা আছে':'সাবস্ক্রাইব',async()=>{following?await F.deleteDoc(fRef):await F.setDoc(fRef,{uid:user.uid,ch:v.uid});await draw()}))
++' '+btn('↗ শেয়ার',async()=>{const url=location.origin+location.pathname+'?v='+v.id;
+if(navigator.share)await navigator.share({title:v.title,url}).catch(()=>{});else{await navigator.clipboard.writeText(url);$('msg').textContent='লিংক কপি হয়েছে'}},v.s!='ok')
++(v.src?` <a href="${esc(v.src.replace('/video/upload/','/video/upload/fl_attachment/'))}">⬇ ডাউনলোড</a>`:'')
++' '+btn(load('later').includes(v.id)?'✓ পরে দেখব':'🕒 পরে দেখব',()=>{const a=load('later');save('later',a.includes(v.id)?a.filter(i=>i!=v.id):[v.id,...a]);return draw()})
 +`<p>${fans} সাবস্ক্রাইবার</p><input id="cm" maxlength="500" placeholder="কমেন্ট লিখুন">`
 +btn('পাঠান',async()=>{const text=$('cm').value.trim();if(!text)throw Error('কিছু লিখুন');await F.addDoc(F.collection(db,'videos',v.id,'comments'),{uid:user.uid,name:me.name,text,t:F.serverTimestamp()});await draw()},v.s!='ok')
 +cs.map(c=>row(`<b>${esc(c.name)}</b><br>${esc(c.text)} `+(c.uid==user.uid||admin?btn('মুছুন',async()=>{await F.deleteDoc(F.doc(db,'videos',v.id,'comments',c.id));await draw()}):''))).join('')}
 if(chan){const vs=chan.uid==user.uid?await where('videos',['uid',chan.uid]):await where('videos',['uid',chan.uid],['s','ok']);
 return btn('← ফিরে যান',()=>{chan=null;return draw()})+`<h3>📺 ${esc(chan.name)}</h3>`+(newest(vs).map(videoCard).join('')||'<p>কোনো ভিডিও নেই</p>')}
 const top=search===null?'':`<input id="sq" placeholder="ভিডিও বা চ্যানেল খুঁজুন" value="${esc(q2)}">`+btn('খুঁজুন',()=>{q2=$('sq').value.trim();return draw()});
+if(vsub=='লাইভ'){const cs=await where('tv');
+return (tv?player({yt:tv.yt})+`<h3>🔴 ${esc(tv.name)}</h3>`:'<h3>📺 লাইভ টিভি</h3>')
++(cs.length?'<div class="tv">'+cs.map(c=>`<div class="tile" data-a="${acts.push(()=>{tv=c;return draw()})-1}"><img loading="lazy" alt="" src="https://i.ytimg.com/vi/${esc(c.yt)}/hqdefault.jpg">${esc(c.name)}</div>`).join('')+'</div>':'<p>এখনো কোনো চ্যানেল যোগ হয়নি</p>')}
 if(vsub=='আপলোড')return '<h3>ভিডিও আপলোড</h3><input id="vt" maxlength="100" placeholder="ভিডিওর নাম"><p>ফোন থেকে ভিডিও বাছুন</p><input id="vf" type="file" accept="video/*"><p>অথবা YouTube লিংক</p><input id="vu" placeholder="https://youtu.be/…"><select id="vs"><option value="">সাধারণ ভিডিও</option><option value="1">Shorts</option></select>'
 +btn('আপলোড করুন',async()=>{const title=$('vt').value.trim(),file=$('vf').files[0],link=$('vu').value.trim(),short=!!$('vs').value;
 if(!title)throw Error('ভিডিওর নাম দিন');let yt='',url='';
@@ -159,7 +187,10 @@ if(vsub=='Shorts')vs=vs.filter(v=>v.short);
 else if(vsub=='সাবস্ক্রিপশন'){const f=(await where('follows',['uid',user.uid])).map(x=>x.ch);vs=vs.filter(v=>f.includes(v.uid))}
 else vs=vs.filter(v=>!v.short||q2);
 if(q2)vs=vs.filter(v=>(v.title+' '+v.name).toLowerCase().includes(q2.toLowerCase()));
-return top+(vs.map(videoCard).join('')||'<p>এখানে এখনো কোনো ভিডিও নেই</p>')}
+const cards=vs.map(videoCard);
+if(vsub=='ফিড'&&!q2){const sh=newest(await where('videos',['s','ok'])).filter(v=>v.short);
+if(sh.length)cards.splice(1,0,'<h3>⚡ Shorts</h3><div class="hs">'+sh.map(v=>tile(v,true)).join('')+'</div>')}
+return top+(cards.join('')||'<p>এখানে এখনো কোনো ভিডিও নেই</p>')}
 // একটি অনুরোধ একবারই অনুমোদন হবে
 const approve=(c,id,change)=>F.runTransaction(db,async t=>{const r=F.doc(db,c,id),x=(await t.get(r)).data();if(!x||x.s!='pending')throw Error('আগেই করা হয়েছে');
 const ur=F.doc(db,'users',x.uid),u=(await t.get(ur)).data();const amt=await change(t,x);if(u.bal+amt<0)throw Error('ব্যালেন্স কম');t.update(ur,{bal:u.bal+amt});t.update(r,{s:'ok'})});
@@ -168,6 +199,9 @@ const ms=await list('missions'),ss=await list('subs'),ws=await list('withdraws')
 let h=`<h3>মোট অ্যাকাউন্ট: ${us.length}</h3><p>সবার মোট ব্যালেন্স: ৳${us.reduce((a,x)=>a+x.bal,0)}</p><h3>লিডারবোর্ড</h3>`+[...us].sort((a,b)=>b.bal-a.bal).map((x,i)=>row(`${i+1}. ${esc(x.name)} · ৳${esc(x.bal)} · রেফার ${us.filter(y=>y.ref==x.id).length} · কাজ ${ss.filter(s=>s.uid==x.id&&s.s=='ok').length}`)).join('');
 h+='<h3>অপেক্ষমাণ ভিডিও</h3>'+((await where('videos',['s','pending'])).map(v=>row(`<b>${esc(v.title)}</b> · ${esc(v.name)}<br><a href="${esc(v.src||'https://youtu.be/'+v.yt)}" target="_blank" rel="noopener">ভিডিও দেখুন</a><br>`
 +btn('অনুমোদন',async()=>{await F.updateDoc(F.doc(db,'videos',v.id),{s:'ok'});await done('ভিডিও প্রকাশ হয়েছে')})+' '+btn('বাতিল',async()=>{await F.deleteDoc(F.doc(db,'videos',v.id));await done('বাতিল হয়েছে')}))).join('')||'<p>নেই</p>');
+h+='<h3>লাইভ টিভি চ্যানেল</h3><input id="tn" maxlength="40" placeholder="চ্যানেলের নাম"><input id="tl" placeholder="YouTube লাইভ লিংক">'
++btn('চ্যানেল যোগ করুন',async()=>{const name=$('tn').value.trim(),yt=ytId($('tl').value.trim());if(!name||!yt)throw Error('নাম বা লিংক ঠিক নেই');await F.addDoc(F.collection(db,'tv'),{name,yt});await done('চ্যানেল যোগ হয়েছে')})
++(await where('tv')).map(c=>row(esc(c.name)+' '+btn('মুছুন',async()=>{await F.deleteDoc(F.doc(db,'tv',c.id));await done('মুছে গেছে')}))).join('');
 h+='<h3>নতুন মিশন</h3><input id="t" placeholder="নাম"><input id="d" placeholder="কী করতে হবে"><input id="u" placeholder="লিংক https://"><input id="r" type="number" placeholder="টাকা">'+btn('যোগ করুন',async()=>{const t=$('t').value.trim(),d=$('d').value.trim(),u=$('u').value.trim(),r=Math.floor(+$('r').value);if(!t||r<1||(u&&!u.startsWith('https://')))throw Error('তথ্য ঠিক নেই');await F.addDoc(F.collection(db,'missions'),{t,d,u,r});await done('যোগ হয়েছে')});
 h+=ms.map(m=>row(esc(m.t)+' ৳'+esc(m.r)+' '+btn('মুছুন',async()=>{await F.deleteDoc(F.doc(db,'missions',m.id));await done('মুছে গেছে')}))).join('');
 const no=(c,id)=>btn('বাতিল',async()=>{await F.deleteDoc(F.doc(db,c,id));await done('বাতিল হয়েছে')});
